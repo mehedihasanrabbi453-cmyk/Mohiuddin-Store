@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>মহিউদ্দিন ষ্টোর — অ্যাডমিন প্যানেল</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#f3f4f0;--card:#fff;--ink:#1b2a22;--mut:#66756b;--green:#0f4a3a;--gold:#d99a1e;--bd:#e0ddd2;--dng:#b42318}
+body{margin:0;font:14px/1.5 'Hind Siliguri',system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+.hide{display:none!important}
+#login{min-height:100vh;display:grid;place-items:center}
+.lbox{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:24px;width:360px;display:grid;gap:10px}
+#app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+aside{background:var(--green);color:#fff;padding:16px 10px;display:flex;flex-direction:column;gap:4px}
+aside h1{font-size:16px;margin:4px 10px 14px;line-height:1.3}
+aside h1 small{opacity:.75;font-weight:400}
+aside button{background:none;border:0;color:#e9efe9;text-align:left;padding:9px 12px;border-radius:8px;font:inherit;cursor:pointer}
+aside button.on,aside button:hover{background:rgba(255,255,255,.16);color:#fff}
+aside .sp{flex:1}
+main{padding:20px 26px;min-width:0}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.top h2{margin:0;font-size:20px;flex:1}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:14px;overflow-x:auto}
+.card h3{margin:0 0 10px;font-size:15px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+.kpi div{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px}
+.kpi small{color:var(--mut)}
+.kpi b{display:block;font-size:22px;color:var(--green)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cols>.card{margin-bottom:0}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--bd);vertical-align:middle}
+th{font-size:12px;color:var(--mut);font-weight:500;background:var(--bg)}
+td.n,th.n{text-align:right}
+input,select{padding:7px 9px;border:1px solid var(--bd);border-radius:7px;font:inherit;background:#fff;color:var(--ink)}
+input[type=number]{width:100px}
+input[type=checkbox]{width:auto;margin-right:6px}
+button{padding:7px 12px;border:1px solid var(--bd);background:#fff;border-radius:7px;font:inherit;cursor:pointer;color:var(--ink)}
+button.pri{background:var(--green);color:#fff;border-color:var(--green)}
+button.sm{padding:4px 9px;font-size:12px}
+button.dng{background:var(--dng);color:#fff;border-color:var(--dng)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mut{color:var(--mut)}
+.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.days .card{margin:0}
+.days label{display:block;font-size:13px;margin:3px 0}
+@media(max-width:900px){#app{grid-template-columns:1fr}aside{flex-direction:row;overflow-x:auto}.cols{grid-template-columns:1fr}}
+#print{display:none}
+@media print{
+  body *{visibility:hidden}
+  #print,#print *{visibility:visible}
+  #print{display:block;position:absolute;left:0;top:0;width:100%;padding:14px;background:#fff;color:#000}
+  #print table{width:100%;border-collapse:collapse}
+  #print td,#print th{border-bottom:1px solid #999;padding:4px;text-align:left}
+}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(140px);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;transition:transform .25s;z-index:9}
+#toast.on{transform:translateX(-50%)}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div class="lbox">
+    <h2>অ্যাডমিন লগইন</h2>
+    <p class="mut">মহিউদ্দিন ষ্টোর, হাতিরদিয়া বাজার, মনোহরদী, নরসিংদী</p>
+    <input id="lp" type="tel" placeholder="অ্যাডমিনের মোবাইল নম্বর">
+    <input id="lpw" type="password" placeholder="পাসওয়ার্ড" onkeydown="if(event.key==='Enter')login()">
+    <button class="pri" onclick="login()">লগ ইন</button>
+    <p class="mut" id="lmsg"></p>
+  </div>
+</div>
+
+<div id="app" class="hide">
+  <aside>
+    <h1>মহিউদ্দিন ষ্টোর<br><small>অ্যাডমিন প্যানেল</small></h1>
+    <div id="nav"></div>
+    <div class="sp"></div>
+    <button onclick="logout()">লগ আউট</button>
+  </aside>
+  <main>
+    <div class="top"><h2 id="title"></h2><span id="who" class="mut"></span></div>
+    <div id="view"></div>
+  </main>
+</div>
+<div id="print"></div>
+<div id="toast"></div>
+
+<script>
+const SB_URL='https://bbbebqdldkkwavivvegs.supabase.co';
+const SB_KEY='sb_publishable_3WjwJbXRN7Z3e3JJNpARag_25fmHLs5';
+const FN=SB_URL+'/functions/v1/store-admin';
+const sb=window.supabase.createClient(SB_URL,SB_KEY);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tk=n=>'৳ '+Math.round(Number(n)||0).toLocaleString('en-US');
+const digits=s=>String(s??'').replace(/\D/g,'');
+const today=()=>new Date().toLocaleDateString('en-CA');
+const DAYS=['','শনিবার','রবিবার','সোমবার','মঙ্গলবার','বুধবার','বৃহস্পতিবার'];
+const PAGES=[['dash','ড্যাশবোর্ড'],['chal','চালান ও মেমো'],['emp','কর্মচারী'],['prod','প্রোডাক্ট'],['outs','আউটলেট'],['rt','রুট'],['loc','লোকেশন'],['mov','রিটার্ন/ড্যামেজ']];
+let me=null, OUTS=[], ALLP=[], CATS=[], cur='dash', tt;
+const st={m:today().slice(0,7), d:today(), out:'', emp:'', rEmp:'', lEmp:'', lDay:today()};
+
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2400);}
+function del(btn,fn){if(btn.dataset.c){fn();return;}btn.dataset.c=1;btn.textContent='নিশ্চিত?';btn.classList.add('dng');setTimeout(()=>{if(btn.isConnected){btn.dataset.c='';btn.textContent='মুছুন';btn.classList.remove('dng');}},3000);}
+async function fn(body){
+  const {data:{session}}=await sb.auth.getSession();
+  const r=await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+(session?.access_token||SB_KEY)},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||'সমস্যা হয়েছে');
+  return j;
+}
+const outName=id=>(OUTS.find(o=>o.id===id)||{}).name||'-';
+const prodName=id=>(ALLP.find(p=>p.id===id)||{}).name||'মুছে ফেলা প্রোডাক্ট';
+const lineAmt=i=>Number(i.price)*(1-Number(i.discount)/100)*i.qty;
+const dayRange=d=>{const f=new Date(d+'T00:00:00');return {from:f.toISOString(),to:new Date(f.getTime()+864e5).toISOString()};};
+const monthRange=m=>{const [y,mo]=m.split('-').map(Number);return {from:new Date(y,mo-1,1).toISOString(),to:new Date(y,mo,1).toISOString()};};
+const distM=(a,b,c,d)=>{const R=6371000,t=Math.PI/180;const dA=(c-a)*t,dB=(d-b)*t;const h=Math.sin(dA/2)**2+Math.cos(a*t)*Math.cos(c*t)*Math.sin(dB/2)**2;return 2*R*Math.asin(Math.sqrt(h));};
+const sortedOuts=()=>[...OUTS].sort((a,b)=>a.name.localeCompare(b.name,'bn'));
+
+/* ---------- login ---------- */
+function showLogin(){$('app').classList.add('hide');$('login').classList.remove('hide');}
+async function login(){
+  const {error}=await sb.auth.signInWithPassword({email:digits($('lp').value)+'@mohiuddin-store.com',password:$('lpw').value});
+  if(error)return $('lmsg').textContent='মোবাইল নম্বর বা পাসওয়ার্ড ভুল';
+  $('lpw').value='';await boot();
+}
+async function boot(){
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session)return showLogin();
+  const {data:p}=await sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle();
+  if(!p||p.role!=='admin'||!p.active){$('lmsg').textContent='শুধু সক্রিয় অ্যাডমিন এখানে লগইন করতে পারবেন';await sb.auth.signOut();return showLogin();}
+  me=p;await loadBase();
+  $('login').classList.add('hide');$('app').classList.remove('hide');$('who').textContent=me.name;
+  go('dash');
+}
+async function logout(){await sb.auth.signOut();me=null;showLogin();}
+async function loadBase(){
+  const [o,p,c]=await Promise.all([sb.from('outlets').select('*').order('name'),sb.from('products').select('*').order('name'),sb.from('categories').select('name').order('name')]);
+  OUTS=o.data||[];ALLP=p.data||[];CATS=(c.data||[]).map(x=>x.name);
+}
+function go(k){
+  cur=k;
+  $('nav').innerHTML=PAGES.map(([key,l])=>`<button class="${key===k?'on':''}" onclick="go('${key}')">${l}</button>`).join('');
+  $('title').textContent=PAGES.find(p=>p[0]===k)[1];
+  ({dash:vDash,chal:vChal,emp:vEmp,prod:vProd,outs:vOut,rt:vRt,loc:vLoc,mov:vMov})[k]();
+}
+
+/* ---------- dashboard ---------- */
+async function vDash(){
+  const {from,to}=monthRange(st.m);
+  const [o,m]=await Promise.all([
+    sb.from('orders').select('*,profiles(name),order_items(*)').gte('created_at',from).lt('created_at',to),
+    sb.from('stock_moves').select('*').gte('created_at',from).lt('created_at',to)]);
+  if(o.error||m.error)return toast('ডেটা আনা যায়নি, নেট দেখুন');
+  const orders=o.data, mv=m.data;
+  const sales=orders.reduce((s,x)=>s+Number(x.total),0);
+  const pcs=orders.reduce((s,x)=>s+x.order_items.reduce((a,i)=>a+i.qty,0),0);
+  const ret=mv.filter(x=>x.kind==='return').reduce((s,x)=>s+x.qty,0);
+  const dmgV=mv.filter(x=>x.kind==='damage').reduce((s,x)=>s+Number(x.value),0);
+  const stockV=ALLP.reduce((s,p)=>s+(p.stock_pcs!=null?p.stock_pcs*Number(p.price):0),0);
+  const sold={},emp={};
+  orders.forEach(x=>{
+    x.order_items.forEach(i=>{const k=x.outlet_id+'|'+i.product_id;sold[k]=sold[k]||{pcs:0,tk:0};sold[k].pcs+=i.qty;sold[k].tk+=lineAmt(i);});
+    const k=x.employee_id;emp[k]=emp[k]||{name:x.profiles?.name||'?',n:0,pcs:0,tk:0};
+    emp[k].n++;emp[k].tk+=Number(x.total);emp[k].pcs+=x.order_items.reduce((a,i)=>a+i.qty,0);
+  });
+  const notSold=ALLP.filter(p=>p.outlet_id&&!sold[p.outlet_id+'|'+p.id]);
+  const byEmp=st.emp?orders.filter(x=>x.employee_id===st.emp):[];
+  const empProd={};byEmp.forEach(x=>x.order_items.forEach(i=>{empProd[i.name]=(empProd[i.name]||0)+i.qty;}));
+  const kpi=[['মাসের বিক্রি',tk(sales)],['বিক্রিত পিস',pcs],['অর্ডার',orders.length],['রিটার্ন',ret+' পিস'],['ড্যামেজ',tk(dmgV)],['স্টক মূল্য',tk(stockV)]];
+  $('view').innerHTML=`
+  <div class="row" style="margin-bottom:12px"><label>মাস <input type="month" value="${st.m}" onchange="st.m=this.value;vDash()"></label></div>
+  <div class="kpi">${kpi.map(([a,b])=>`<div><small>${a}</small><b>${b}</b></div>`).join('')}</div>
+  <div class="cols">
+    <div class="card"><h3>কর্মকর্তা অনুযায়ী বিক্রি</h3>
+      <table><tr><th>নাম</th><th class="n">অর্ডার</th><th class="n">পিস</th><th class="n">বিক্রি</th></tr>
+      ${Object.values(emp).sort((a,b)=>b.tk-a.tk).map(v=>`<tr><td>${esc(v.name)}</td><td class="n">${v.n}</td><td class="n">${v.pcs}</td><td class="n">${tk(v.tk)}</td></tr>`).join('')||'<tr><td class="mut" colspan="4">এই মাসে বিক্রি নেই</td></tr>'}</table></div>
+    <div class="card"><h3>এই মাসে যে প্রোডাক্ট যায়নি</h3>
+      <table><tr><th>আউটলেট</th><th>প্রোডাক্ট</th></tr>
+      ${notSold.map(p=>`<tr><td>${esc(outName(p.outlet_id))}</td><td>${esc(p.name)}</td></tr>`).join('')||'<tr><td class="mut" colspan="2">সব প্রোডাক্ট বিক্রি হয়েছে</td></tr>'}</table></div>
+  </div>
+  <div class="card"><h3>আউটলেট ও প্রোডাক্ট অনুযায়ী বিক্রি</h3>
+    <table><tr><th>আউটলেট</th><th>প্রোডাক্ট</th><th class="n">পিস</th><th class="n">বিক্রি</th></tr>
+    ${Object.entries(sold).sort((a,b)=>b[1].tk-a[1].tk).map(([k,v])=>{const [oid,pid]=k.split('|');return `<tr><td>${esc(outName(oid))}</td><td>${esc(prodName(pid))}</td><td class="n">${v.pcs}</td><td class="n">${tk(v.tk)}</td></tr>`;}).join('')||'<tr><td class="mut" colspan="4">বিক্রি নেই</td></tr>'}</table></div>
+  <div class="card"><h3>কর্মকর্তা বেছে প্রোডাক্ট দেখুন</h3>
+    <div class="row" style="margin-bottom:10px"><select onchange="st.emp=this.value;vDash()"><option value="">বাছুন</option>${Object.entries(emp).map(([k,v])=>`<option value="${k}" ${k===st.emp?'selected':''}>${esc(v.name)}</option>`).join('')}</select></div>
+    ${st.emp?`<table><tr><th>প্রোডাক্ট</th><th class="n">পিস</th></tr>${Object.entries(empProd).map(([n,q])=>`<tr><td>${esc(n)}</td><td class="n">${q}</td></tr>`).join('')||'<tr><td class="mut" colspan="2">কিছু বিক্রি হয়নি</td></tr>'}</table>`:''}
+  </div>`;
+}
+
+/* ---------- daily challan and memo ---------- */
+let CHS=[];
+const memoHtml=o=>{const ol=OUTS.find(x=>x.id===o.outlet_id)||{};return `<h3>মহিউদ্দিন ষ্টোর — ক্যাশ মেমো</h3>
+  <p>${esc(outName(o.outlet_id))}<br>${esc(ol.location||'')}${ol.phone?' · ফোন: '+esc(ol.phone):''}<br>${new Date(o.created_at).toLocaleString('bn-BD')}<br>গ্রাহক: ${esc(o.customer_name||'-')} ${esc(o.customer_phone||'')}<br>কর্মকর্তা: ${esc(o.profiles?.name||'')}</p>
+  <table><tr><th>প্রোডাক্ট</th><th>পিস</th><th>দাম</th><th>ছাড়</th><th>মোট</th></tr>
+  ${o.order_items.map(i=>`<tr><td>${esc(i.name)}</td><td>${i.qty}</td><td>${tk(i.price)}</td><td>${i.discount}%</td><td>${tk(lineAmt(i))}</td></tr>`).join('')}</table>
+  <p><b>মোট বিল: ${tk(o.total)}</b></p>`;};
+function printMemo(id){const o=CHS.find(x=>x.id===id);if(!o)return;$('print').innerHTML=memoHtml(o);window.print();}
+async function vChal(){
+  const r=dayRange(st.d);
+  let q=sb.from('orders').select('*,profiles(name),order_items(*)').gte('created_at',r.from).lt('created_at',r.to).order('created_at');
+  if(st.out)q=q.eq('outlet_id',st.out);
+  const [o,m]=await Promise.all([q,sb.from('stock_moves').select('*').gte('created_at',r.from).lt('created_at',r.to)]);
+  if(o.error)return toast('চালান আনা যায়নি');
+  CHS=o.data;
+  const mv=(m.data||[]).filter(x=>!st.out||x.outlet_id===st.out);
+  const prod={};CHS.forEach(x=>x.order_items.forEach(i=>{const k=i.product_id||i.name;prod[k]=prod[k]||{name:i.name,pcs:0,tk:0};prod[k].pcs+=i.qty;prod[k].tk+=lineAmt(i);}));
+  const rPcs=mv.filter(x=>x.kind==='return').reduce((a,x)=>a+x.qty,0);
+  const dPcs=mv.filter(x=>x.kind==='damage').reduce((a,x)=>a+x.qty,0);
+  const dV=mv.filter(x=>x.kind==='damage').reduce((a,x)=>a+Number(x.value),0);
+  const total=CHS.reduce((a,x)=>a+Number(x.total),0);
+  $('view').innerHTML=`
+  <div class="row" style="margin-bottom:12px"><input type="date" value="${st.d}" onchange="st.d=this.value||st.d;vChal()">
+    <select onchange="st.out=this.value;vChal()"><option value="">সব আউটলেট</option>${sortedOuts().map(x=>`<option value="${x.id}" ${x.id===st.out?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
+  <div class="cols">
+    <div class="card"><h3>দিনের চালান</h3>
+      <table><tr><th>প্রোডাক্ট</th><th class="n">পিস</th><th class="n">বিক্রি</th></tr>
+      ${Object.values(prod).map(s=>`<tr><td>${esc(s.name)}</td><td class="n">${s.pcs}</td><td class="n">${tk(s.tk)}</td></tr>`).join('')||'<tr><td class="mut" colspan="3">এই দিনে বিক্রি নেই</td></tr>'}
+      <tr><td>রিটার্ন</td><td class="n">${rPcs}</td><td></td></tr>
+      <tr><td>ড্যামেজ</td><td class="n">${dPcs}</td><td class="n">${tk(dV)}</td></tr>
+      <tr><th>মোট বিক্রি</th><th></th><th class="n">${tk(total)}</th></tr></table></div>
+    <div class="card"><h3>ক্যাশ মেমো (${CHS.length})</h3>
+      <table><tr><th>সময়</th><th>গ্রাহক</th><th>আউটলেট</th><th class="n">মোট</th><th></th></tr>
+      ${CHS.map(x=>`<tr><td>${new Date(x.created_at).toLocaleTimeString('bn-BD')}</td><td>${esc(x.customer_name||'-')}</td><td>${esc(outName(x.outlet_id))}</td><td class="n">${tk(x.total)}</td><td><button class="sm" onclick="printMemo('${x.id}')">প্রিন্ট</button></td></tr>`).join('')||'<tr><td class="mut" colspan="5">কোনো মেমো নেই</td></tr>'}</table></div>
+  </div>`;
+}
+
+/* ---------- employees ---------- */
+async function vEmp(){
+  const {data:emps}=await sb.from('profiles').select('*').eq('role','employee').order('name');
+  $('view').innerHTML=`
+  <div class="card"><h3>নতুন কর্মচারীর আইডি</h3>
+    <div class="row"><input id="ep" type="tel" placeholder="মোবাইল নম্বর (01XXXXXXXXX)"><input id="en" placeholder="কর্মচারীর নাম"><input id="epw" type="password" placeholder="প্রাথমিক পাসওয়ার্ড (৬+)"><button class="pri" onclick="addEmp()">আইডি খুলুন</button></div></div>
+  <div class="card"><h3>কর্মচারী (${(emps||[]).length})</h3>
+    <table><tr><th>নাম</th><th>মোবাইল</th><th>অবস্থা</th><th>নতুন পাসওয়ার্ড</th><th></th></tr>
+    ${(emps||[]).map(e=>`<tr><td>${esc(e.name)}</td><td>${esc(e.phone)}</td><td>${e.active?'সক্রিয়':'<span style="color:var(--dng)">বন্ধ</span>'}</td>
+      <td><div class="row"><input id="pw_${e.id}" type="password" style="width:150px"><button class="sm" onclick="resetPw('${e.id}')">বদলান</button></div></td>
+      <td><button class="sm" onclick="toggleEmp('${e.id}',${e.active})">${e.active?'বন্ধ করুন':'চালু করুন'}</button></td></tr>`).join('')||'<tr><td class="mut" colspan="5">কোনো কর্মচারী নেই</td></tr>'}</table></div>`;
+}
+async function addEmp(){try{await fn({action:'create',phone:$('ep').value,name:$('en').value.trim(),password:$('epw').value,outlet_id:OUTS[0]?.id||null});toast('আইডি খোলা হয়েছে');vEmp();}catch(e){toast(e.message);}}
+async function toggleEmp(id,active){const {error}=await sb.from('profiles').update({active:!active}).eq('id',id);if(error)return toast('পরিবর্তন হয়নি');vEmp();}
+async function resetPw(id){try{await fn({action:'password',user_id:id,password:$('pw_'+id).value});toast('পাসওয়ার্ড বদলানো হয়েছে');}catch(e){toast(e.message);}}
+
+/* ---------- products ---------- */
+async function vProd(){
+  await loadBase();
+  const L=ALLP.filter(p=>!st.out||p.outlet_id===st.out);
+  const outOpts=OUTS.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
+  $('view').innerHTML=`
+  <div class="card"><h3>নতুন প্রোডাক্ট</h3>
+    <div class="row">
+      <select id="ao">${outOpts}</select>
+      <input id="an" placeholder="প্রোডাক্টের নাম" style="width:220px">
+      <select id="ac">${CATS.map(c=>`<option>${esc(c)}</option>`).join('')}</select>
+      <input id="as" placeholder="সাইজ" style="width:110px">
+      <input id="ap" type="number" min="0" placeholder="দাম" style="width:90px">
+      <input id="am" type="number" min="0" placeholder="MRP" style="width:90px">
+      <input id="ad" type="number" min="0" max="100" placeholder="ছাড় %" style="width:90px">
+      <button class="pri" onclick="addProd()">যোগ করুন</button>
+    </div></div>
+  <div class="card">
+    <div class="row" style="margin-bottom:10px"><select onchange="st.out=this.value;vProd()"><option value="">সব আউটলেট</option>${sortedOuts().map(x=>`<option value="${x.id}" ${x.id===st.out?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
+    <table><tr><th>নাম</th><th>ক্যাটাগরি</th><th>সাইজ</th><th class="n">দাম</th><th class="n">MRP</th><th class="n">ছাড় %</th><th class="n">স্টক (পিস)</th><th class="n">কার্টুনে পিস</th><th>আউটলেট</th><th></th></tr>
+    ${L.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.category)}</td><td>${esc(p.size||'-')}</td>
+      <td class="n"><input type="number" value="${p.price}" onchange="upd('${p.id}','price',this.value)"></td>
+      <td class="n"><input type="number" value="${p.mrp??''}" onchange="upd('${p.id}','mrp',this.value)"></td>
+      <td class="n"><input type="number" value="${p.discount}" onchange="upd('${p.id}','discount',this.value)"></td>
+      <td class="n"><input type="number" value="${p.stock_pcs??''}" onchange="upd('${p.id}','stock_pcs',this.value)"></td>
+      <td class="n"><input type="number" value="${p.pcs_per_carton??''}" onchange="upd('${p.id}','pcs_per_carton',this.value)"></td>
+      <td>${esc(outName(p.outlet_id))}</td>
+      <td><button class="sm" onclick="del(this,()=>delProd('${p.id}'))">মুছুন</button></td></tr>`).join('')||'<tr><td class="mut" colspan="10">কোনো প্রোডাক্ট নেই</td></tr>'}</table></div>`;
+}
+async function addProd(){
+  const name=$('an').value.trim();
+  if(!name||$('ap').value==='')return toast('নাম ও দাম দিন');
+  const {error}=await sb.from('products').insert({outlet_id:$('ao').value,name,category:$('ac').value,size:$('as').value.trim()||null,price:+$('ap').value||0,mrp:$('am').value===''?null:+$('am').value,discount:Math.min(100,+$('ad').value||0)});
+  if(error)return toast('যোগ হয়নি');
+  toast('প্রোডাক্ট যোগ হয়েছে');vProd();
+}
+async function upd(id,field,v){
+  const nullable=['mrp','stock_pcs','pcs_per_carton'].includes(field);
+  const val=nullable&&v===''?null:field==='discount'?Math.min(100,Math.max(0,+v||0)):(field==='stock_pcs'||field==='pcs_per_carton')?Math.max(0,Math.floor(+v||0)):Math.max(0,+v||0);
+  if(field==='pcs_per_carton'&&val===0)return toast('কার্টুনে পিস ১ বা বেশি দিন');
+  const {error}=await sb.from('products').update({[field]:val}).eq('id',id);
+  if(error)return toast('পরিবর্তন হয়নি');
+  toast('আপডেট হয়েছে');
+}
+async function delProd(id){const {error}=await sb.from('products').delete().eq('id',id);if(error)return toast('মুছতে পারিনি');vProd();}
+
+/* ---------- outlets ---------- */
+async function vOut(){
+  await loadBase();
+  $('view').innerHTML=`
+  <div class="card"><h3>নতুন আউটলেট</h3>
+    <div class="row"><input id="on" placeholder="আউটলেটের নাম (যেমন: মুখলেস এন্টারপ্রাইজ, মনোহরদী বাজার)" style="width:320px"><input id="oo" placeholder="মালিকের নাম"><input id="ol" placeholder="লোকেশন"><input id="oph" type="tel" placeholder="ফোন"><button class="pri" onclick="addOut()">যোগ করুন</button></div></div>
+  <div class="card"><h3>সব আউটলেট (A-Z)</h3>
+    <table><tr><th>আউটলেট</th><th>মালিক</th><th>লোকেশন</th><th>ফোন</th><th>স্থানাঙ্ক</th></tr>
+    ${sortedOuts().map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.owner||'-')}</td><td>${esc(x.location||'-')}</td><td>${esc(x.phone||'-')}</td><td>${x.lat?'আছে':'নেই'}</td></tr>`).join('')||'<tr><td class="mut" colspan="5">কোনো আউটলেট নেই</td></tr>'}</table></div>`;
+}
+async function addOut(){
+  const name=$('on').value.trim();if(!name)return toast('আউটলেটের নাম দিন');
+  const {error}=await sb.from('outlets').insert({name,owner:$('oo').value.trim(),location:$('ol').value.trim(),phone:$('oph').value.trim()});
+  if(error)return toast('যোগ হয়নি');
+  toast('আউটলেট যোগ হয়েছে');vOut();
+}
+
+/* ---------- six-day routes ---------- */
+async function vRt(){
+  await loadBase();
+  const {data:emps}=await sb.from('profiles').select('id,name').eq('role','employee').order('name');
+  if(!st.rEmp&&emps?.length)st.rEmp=emps[0].id;
+  const {data:rts}=st.rEmp?await sb.from('routes').select('*').eq('employee_id',st.rEmp):{data:[]};
+  const R={};(rts||[]).forEach(r=>R[r.day]=r);
+  $('view').innerHTML=`
+  <div class="row" style="margin-bottom:12px"><label>কর্মকর্তা <select onchange="st.rEmp=this.value;vRt()">${(emps||[]).map(e=>`<option value="${e.id}" ${e.id===st.rEmp?'selected':''}>${esc(e.name)}</option>`).join('')}</select></label>
+    <button class="pri" onclick="saveRt()">সব রুট সেভ করুন</button></div>
+  <div class="days">${[1,2,3,4,5,6].map(d=>{const r=R[d]||{name:'',outlet_ids:[]};return `<div class="card"><h3>${DAYS[d]}</h3>
+    <input id="rn${d}" placeholder="রুটের নাম" value="${esc(r.name)}" style="width:100%;margin-bottom:6px">
+    ${sortedOuts().map(x=>`<label><input type="checkbox" class="rc${d}" value="${x.id}" ${r.outlet_ids.includes(x.id)?'checked':''}>${esc(x.name)}</label>`).join('')}
+  </div>`;}).join('')}</div>`;
+}
+async function saveRt(){
+  if(!st.rEmp)return toast('কর্মকর্তা বাছুন');
+  const rows=[],empty=[];
+  for(let d=1;d<=6;d++){
+    const name=$('rn'+d).value.trim();
+    const ids=[...document.querySelectorAll('.rc'+d+':checked')].map(x=>x.value);
+    if(!name&&!ids.length){empty.push(d);continue;}
+    if(!name)return toast(DAYS[d]+' এর রুটের নাম দিন');
+    rows.push({employee_id:st.rEmp,day:d,name,outlet_ids:ids});
+  }
+  for(const d of empty)await sb.from('routes').delete().eq('employee_id',st.rEmp).eq('day',d);
+  if(rows.length){const {error}=await sb.from('routes').upsert(rows,{onConflict:'employee_id,day'});if(error)return toast('সেভ হয়নি');}
+  toast('রুট সেভ হয়েছে');
+}
+
+/* ---------- locations ---------- */
+async function vLoc(){
+  await loadBase();
+  const {data:emps}=await sb.from('profiles').select('id,name').eq('role','employee').order('name');
+  if(!st.lEmp&&emps?.length)st.lEmp=emps[0].id;
+  const r=dayRange(st.lDay);
+  const {data:rows}=st.lEmp?await sb.from('locations').select('*').eq('employee_id',st.lEmp).gte('created_at',r.from).lt('created_at',r.to).order('created_at',{ascending:false}):{data:[]};
+  const L=rows||[];
+  $('view').innerHTML=`
+  <div class="row" style="margin-bottom:12px">
+    <select onchange="st.lEmp=this.value;vLoc()">${(emps||[]).map(e=>`<option value="${e.id}" ${e.id===st.lEmp?'selected':''}>${esc(e.name)}</option>`).join('')}</select>
+    <input type="date" value="${st.lDay}" onchange="st.lDay=this.value||st.lDay;vLoc()">
+  </div>
+  <div class="card"><h3>দিনের সময়রেখা (${L.length})</h3>
+    <table><tr><th>সময়</th><th>ধরন</th><th>আউটলেট</th><th class="n">দূরত্ব</th><th>ম্যাপ</th></tr>
+    ${L.map(x=>{const o=OUTS.find(y=>y.id===x.outlet_id);const d=(x.kind==='checkin'&&o&&o.lat)?Math.round(distM(o.lat,o.lng,x.lat,x.lng))+' মিটার':'-';
+      return `<tr><td>${new Date(x.created_at).toLocaleTimeString('bn-BD')}</td><td>${x.kind==='checkin'?'চেক-ইন':'অবস্থান'}</td><td>${esc(o?o.name:'-')}</td><td class="n">${d}</td><td><a href="https://www.google.com/maps?q=${x.lat},${x.lng}" target="_blank" rel="noopener">ম্যাপে দেখুন</a></td></tr>`;}).join('')||'<tr><td class="mut" colspan="5">এই দিনে কোনো লোকেশন নেই</td></tr>'}</table></div>`;
+}
+
+/* ---------- returns and damages ---------- */
+async function vMov(){
+  await loadBase();
+  const r=dayRange(st.d);
+  const {data}=await sb.from('stock_moves').select('*').gte('created_at',r.from).lt('created_at',r.to).order('created_at',{ascending:false});
+  const L=data||[];
+  const retP=L.filter(x=>x.kind==='return').reduce((a,x)=>a+x.qty,0);
+  const dmgP=L.filter(x=>x.kind==='damage').reduce((a,x)=>a+x.qty,0);
+  const dmgV=L.filter(x=>x.kind==='damage').reduce((a,x)=>a+Number(x.value),0);
+  $('view').innerHTML=`
+  <div class="row" style="margin-bottom:12px"><input type="date" value="${st.d}" onchange="st.d=this.value||st.d;vMov()"></div>
+  <div class="kpi"><div><small>রিটার্ন</small><b>${retP} পিস</b></div><div><small>ড্যামেজ</small><b>${dmgP} পিস</b></div><div><small>ড্যামেজের মূল্য</small><b>${tk(dmgV)}</b></div></div>
+  <div class="card"><table><tr><th>ধরন</th><th>প্রোডাক্ট</th><th>আউটলেট</th><th>কর্মকর্তা</th><th class="n">পিস</th><th class="n">মূল্য</th><th>নোট</th></tr>
+  ${L.map(x=>`<tr><td>${x.kind==='return'?'রিটার্ন':'ড্যামেজ'}</td><td>${esc(prodName(x.product_id))}</td><td>${esc(outName(x.outlet_id))}</td><td>${esc('')}</td><td class="n">${x.qty}</td><td class="n">${tk(x.value)}</td><td>${esc(x.note||'')}</td></tr>`).join('')||'<tr><td class="mut" colspan="7">এই দিনে কোনো এন্ট্রি নেই</td></tr>'}</table></div>`;
+}
+
+boot();
+</script>
+</body>
+</html>
