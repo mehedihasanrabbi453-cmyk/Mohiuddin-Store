@@ -69,6 +69,7 @@ button.x{color:var(--dng);padding:4px 8px;border:0;background:none}
 .kpi>div{background:var(--bg);border-radius:10px;padding:12px;display:grid;gap:2px}
 .kpi b{font-size:19px;color:var(--green)}
 input[type=checkbox]{width:auto;margin-right:6px}
+.ic{font-size:26px;line-height:1}
 #print{display:none}
 @media print{body *{visibility:hidden}#print,#print *{visibility:visible}#print{display:block;position:absolute;left:0;top:0;width:100%;padding:12px;color:#000;background:#fff}#print table{width:100%;border-collapse:collapse}#print td,#print th{border-bottom:1px solid #999;padding:4px;text-align:left}}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(140px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;transition:transform .25s;z-index:9;max-width:90vw}
@@ -186,10 +187,10 @@ async function loadCatalog(){
 function go(t){
   tab=t;
   const T=me.role==='admin'
-    ?[['dash','ড্যাশবোর্ড'],['chal','চালান ও মেমো'],['rep','রিপোর্ট'],['emp','কর্মচারী'],['adp','প্রোডাক্ট'],['outs','আউটলেট'],['rt','রুট'],['loc','লোকেশন'],['mov','রিটার্ন/ড্যামেজ']]
-    :[['order','অর্ডার'],['hist','আমার অর্ডার'],['ret','রিটার্ন/ড্যামেজ'],['prod','প্রোডাক্ট']];
-  $('tabs').innerHTML=T.map(([k,l])=>`<button class="${k===t?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
-  ({order:vOrder,hist:vHist,prod:vProd,rep:vRep,emp:vEmp,adp:vAdminProd,outs:vOutAdm,ret:vMov,mov:vMov,dash:vDash,chal:vChal,rt:vRoute,loc:vLoc})[t]();
+    ?[['dash','ড্যাশবোর্ড'],['menu','সব সেটিংস']]
+    :[['order','অর্ডার'],['hist','আমার অর্ডার'],['ret','রিটার্ন/ড্যামেজ'],['prod','প্রোডাক্ট'],['pw','পাসওয়ার্ড']];
+  $('tabs').innerHTML=T.map(([k,l])=>`<button class="${k===navOf(t)?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
+  ({order:vOrder,hist:vHist,prod:vProd,rep:vRep,emp:vEmp,adp:vAdminProd,outs:vOutAdm,ret:vMov,mov:vMov,dash:vDash,chal:vChal,rt:vRoute,loc:vLoc,menu:vMenu,cat:vCat,pw:vPw})[t]();
   window.scrollTo(0,0);
 }
 
@@ -429,7 +430,8 @@ async function vAdminProd(){
   $('view').innerHTML=`
   <div class="card"><label>আউটলেট<select onchange="setOut(this.value).then(vAdminProd)">${OUTS.map(x=>`<option value="${x.id}" ${x.id===OUT?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label></div>
   <div class="card"><h3>নতুন প্রোডাক্ট</h3>
-    <input id="an" placeholder="প্রোডাক্টের নাম">
+    <input id="an" placeholder="প্রোডাক্টের নাম (যেমন: বসুন্ধরা মরিচ গুঁড়া)">
+    <input id="as" placeholder="সাইজ (যেমন: ১০০ গ্রাম)">
     <div class="row">
       <label>ক্যাটাগরি<select id="ac">${CATS.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label>
       <label>মূল্য (৳)<input id="ap" type="number" min="0"></label>
@@ -450,7 +452,7 @@ async function vAdminProd(){
 async function addProd(){
   const name=$('an').value.trim();
   if(!name)return toast('প্রোডাক্টের নাম দিন');
-  const {error}=await sb.from('products').insert({outlet_id:OUT,name,category:$('ac').value,price:+$('ap').value||0,mrp:$('am').value===''?null:+$('am').value,discount:Math.min(100,+$('ad').value||0)});
+  const {error}=await sb.from('products').insert({outlet_id:OUT,name,size:$('as').value.trim()||null,category:$('ac').value,price:+$('ap').value||0,mrp:$('am').value===''?null:+$('am').value,discount:Math.min(100,+$('ad').value||0)});
   if(error)return toast('যোগ হয়নি');
   toast('প্রোডাক্ট যোগ হয়েছে');vAdminProd();
 }
@@ -681,6 +683,42 @@ async function vLoc(){
     ${L.map(x=>{const o=OUTS.find(y=>y.id===x.outlet_id);let d='';if(x.kind==='checkin'&&o&&o.lat)d=` · আউটলেট থেকে ${Math.round(distM(o.lat,o.lng,x.lat,x.lng))} মিটার`;
       return `<div class="br"><span>${new Date(x.created_at).toLocaleTimeString('bn-BD')} · ${x.kind==='checkin'?'চেক-ইন: '+esc(o?o.name:'-'):'অবস্থান'}<small class="mut">${d}</small></span><a href="${link(x)}" target="_blank" rel="noopener">ম্যাপ</a></div>`;}).join('')}
   </div>`;
+}
+
+/* ---------- settings hub (grid) ---------- */
+const navOf=t=>me&&me.role==='admin'&&!['dash','menu'].includes(t)?'menu':t;
+const MENU=[['chal','চালান ও মেমো','🧾'],['rep','রিপোর্ট','📊'],['emp','কর্মচারী','👥'],['adp','প্রোডাক্ট','🛍️'],['cat','ক্যাটাগরি','🗂️'],['outs','আউটলেট','🏪'],['rt','রুট','🗺️'],['loc','লোকেশন','📍'],['mov','রিটার্ন/ড্যামেজ','↩️'],['pw','পাসওয়ার্ড বদল','🔐']];
+function vMenu(){
+  $('view').innerHTML=`<div class="card"><h3>সব সেটিংস</h3><div class="grid">${MENU.map(([k,l,i])=>`<button class="pc" onclick="go('${k}')"><span class="ic">${i}</span><b>${l}</b></button>`).join('')}</div></div>`;
+}
+async function vCat(){
+  await loadCatalog();
+  $('view').innerHTML=`<div class="card"><h3>ক্যাটাগরি</h3>
+    <div class="row"><input id="nc" placeholder="নতুন ক্যাটাগরি"><button class="pri" onclick="addCat()">যোগ করুন</button></div>
+    <div class="grid">${CATS.map(c=>`<div class="card"><b>${esc(c)}</b><button class="sm" onclick="del(this,()=>delCat('${esc(c)}'))">মুছুন</button></div>`).join('')||'<p class="mut">কোনো ক্যাটাগরি নেই</p>'}</div>
+  </div>`;
+}
+async function addCat(){
+  const v=$('nc').value.trim();if(!v)return toast('ক্যাটাগরির নাম দিন');
+  const {error}=await sb.from('categories').insert({name:v});
+  if(error)return toast('যোগ হয়নি, আগে থেকে থাকতে পারে');
+  toast('ক্যাটাগরি যোগ হয়েছে');vCat();
+}
+async function delCat(c){
+  const {error}=await sb.from('categories').delete().eq('name',c);
+  if(error)return toast('মুছতে পারিনি');
+  vCat();
+}
+function vPw(){
+  $('view').innerHTML=`<div class="card"><h3>আমার পাসওয়ার্ড বদল</h3>
+    <input id="npw" type="password" placeholder="নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)">
+    <div class="row"><button class="pri" onclick="savePw()">পাসওয়ার্ড বদলান</button></div></div>`;
+}
+async function savePw(){
+  const p=$('npw').value;if(p.length<6)return toast('কমপক্ষে ৬ অক্ষর দিন');
+  const {error}=await sb.auth.updateUser({password:p});
+  if(error)return toast(error.message);
+  $('npw').value='';toast('পাসওয়ার্ড বদলানো হয়েছে');
 }
 
 /* ---------- start ---------- */
