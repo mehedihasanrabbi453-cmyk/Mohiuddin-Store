@@ -13,6 +13,7 @@
 :root{--bg:#f3f4f0;--card:#fff;--ink:#1b2a22;--mut:#66756b;--green:#0f4a3a;--gold:#d99a1e;--bd:#e0ddd2;--dng:#b42318}
 body{margin:0;font:14px/1.5 'Hind Siliguri',system-ui,sans-serif;background:var(--bg);color:var(--ink)}
 .hide{display:none!important}
+button,input,select,textarea{font-family:'Hind Siliguri',system-ui,sans-serif}
 #login{min-height:100vh;display:grid;place-items:center}
 .lbox{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:24px;width:360px;display:grid;gap:10px}
 #app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
@@ -103,8 +104,10 @@ const today=()=>new Date().toLocaleDateString('en-CA');
 const DAYS=['','শনিবার','রবিবার','সোমবার','মঙ্গলবার','বুধবার','বৃহস্পতিবার'];
 const PAGES=[['dash','ড্যাশবোর্ড'],['chal','চালান ও মেমো'],['emp','কর্মচারী'],['prod','প্রোডাক্ট'],['outs','আউটলেট'],['rt','রুট'],['loc','লোকেশন'],['mov','রিটার্ন/ড্যামেজ']];
 let me=null, OUTS=[], ALLP=[], CATS=[], cur='dash', tt;
+const CATIMG={};
 const st={m:today().slice(0,7), d:today(), out:'', emp:'', rEmp:'', lEmp:'', lDay:today()};
 
+function readImg(file,cb){if(!file)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,320/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.75));};im.src=r.result;};r.readAsDataURL(file);}
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2400);}
 function del(btn,fn){if(btn.dataset.c){fn();return;}btn.dataset.c=1;btn.textContent='নিশ্চিত?';btn.classList.add('dng');setTimeout(()=>{if(btn.isConnected){btn.dataset.c='';btn.textContent='মুছুন';btn.classList.remove('dng');}},3000);}
 async function fn(body){
@@ -140,8 +143,8 @@ async function boot(){
 }
 async function logout(){await sb.auth.signOut();me=null;showLogin();}
 async function loadBase(){
-  const [o,p,c]=await Promise.all([sb.from('outlets').select('*').order('name'),sb.from('products').select('*').order('name'),sb.from('categories').select('name').order('name')]);
-  OUTS=o.data||[];ALLP=p.data||[];CATS=(c.data||[]).map(x=>x.name);
+  const [o,p,c]=await Promise.all([sb.from('outlets').select('*').order('name'),sb.from('products').select('*').order('name'),sb.from('categories').select('name,image').order('name')]);
+  OUTS=o.data||[];ALLP=p.data||[];CATS=(c.data||[]).map(x=>x.name);(c.data||[]).forEach(x=>CATIMG[x.name]=x.image);
 }
 function go(k){
   cur=k;
@@ -169,7 +172,7 @@ async function vDash(){
     const k=x.employee_id;emp[k]=emp[k]||{name:x.profiles?.name||'?',n:0,pcs:0,tk:0};
     emp[k].n++;emp[k].tk+=Number(x.total);emp[k].pcs+=x.order_items.reduce((a,i)=>a+i.qty,0);
   });
-  const notSold=ALLP.filter(p=>p.outlet_id&&!sold[p.outlet_id+'|'+p.id]);
+  const notSold=[];sortedOuts().forEach(x=>ALLP.forEach(p=>{if(!sold[x.id+'|'+p.id])notSold.push({outlet:x.name,name:p.name});}));
   const byEmp=st.emp?orders.filter(x=>x.employee_id===st.emp):[];
   const empProd={};byEmp.forEach(x=>x.order_items.forEach(i=>{empProd[i.name]=(empProd[i.name]||0)+i.qty;}));
   const kpi=[['মাসের বিক্রি',tk(sales)],['বিক্রিত পিস',pcs],['অর্ডার',orders.length],['রিটার্ন',ret+' পিস'],['ড্যামেজ',tk(dmgV)],['স্টক মূল্য',tk(stockV)]];
@@ -182,7 +185,7 @@ async function vDash(){
       ${Object.values(emp).sort((a,b)=>b.tk-a.tk).map(v=>`<tr><td>${esc(v.name)}</td><td class="n">${v.n}</td><td class="n">${v.pcs}</td><td class="n">${tk(v.tk)}</td></tr>`).join('')||'<tr><td class="mut" colspan="4">এই মাসে বিক্রি নেই</td></tr>'}</table></div>
     <div class="card"><h3>এই মাসে যে প্রোডাক্ট যায়নি</h3>
       <table><tr><th>আউটলেট</th><th>প্রোডাক্ট</th></tr>
-      ${notSold.map(p=>`<tr><td>${esc(outName(p.outlet_id))}</td><td>${esc(p.name)}</td></tr>`).join('')||'<tr><td class="mut" colspan="2">সব প্রোডাক্ট বিক্রি হয়েছে</td></tr>'}</table></div>
+      ${notSold.map(p=>`<tr><td>${esc(p.outlet)}</td><td>${esc(p.name)}</td></tr>`).join('')||'<tr><td class="mut" colspan="2">সব প্রোডাক্ট বিক্রি হয়েছে</td></tr>'}</table></div>
   </div>
   <div class="card"><h3>আউটলেট ও প্রোডাক্ট অনুযায়ী বিক্রি</h3>
     <table><tr><th>আউটলেট</th><th>প্রোডাক্ট</th><th class="n">পিস</th><th class="n">বিক্রি</th></tr>
@@ -238,7 +241,7 @@ async function vEmp(){
     <div class="row"><input id="ep" type="tel" placeholder="মোবাইল নম্বর (01XXXXXXXXX)"><input id="en" placeholder="কর্মচারীর নাম"><input id="epw" type="password" placeholder="প্রাথমিক পাসওয়ার্ড (৬+)"><button class="pri" onclick="addEmp()">আইডি খুলুন</button></div></div>
   <div class="card"><h3>কর্মচারী (${(emps||[]).length})</h3>
     <table><tr><th>নাম</th><th>মোবাইল</th><th>অবস্থা</th><th>নতুন পাসওয়ার্ড</th><th></th></tr>
-    ${(emps||[]).map(e=>`<tr><td>${esc(e.name)}</td><td>${esc(e.phone)}</td><td>${e.active?'সক্রিয়':'<span style="color:var(--dng)">বন্ধ</span>'}</td>
+    ${(emps||[]).map(e=>`<tr><td><div class="row">${e.photo?`<img src="${e.photo}" style="width:36px;height:36px;border-radius:50%;object-fit:cover">`:''}${esc(e.name)}<input type="file" accept="image/*" style="width:130px" onchange="readImg(this.files[0],d=>setEmpPhoto('${e.id}',d))"></div></td><td>${esc(e.phone)}</td><td>${e.active?'সক্রিয়':'<span style="color:var(--dng)">বন্ধ</span>'}</td>
       <td><div class="row"><input id="pw_${e.id}" type="password" style="width:150px"><button class="sm" onclick="resetPw('${e.id}')">বদলান</button></div></td>
       <td><button class="sm" onclick="toggleEmp('${e.id}',${e.active})">${e.active?'বন্ধ করুন':'চালু করুন'}</button></td></tr>`).join('')||'<tr><td class="mut" colspan="5">কোনো কর্মচারী নেই</td></tr>'}</table></div>`;
 }
@@ -249,12 +252,12 @@ async function resetPw(id){try{await fn({action:'password',user_id:id,password:$
 /* ---------- products ---------- */
 async function vProd(){
   await loadBase();
-  const L=ALLP.filter(p=>!st.out||p.outlet_id===st.out);
+  const L=ALLP;
   const outOpts=OUTS.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
   $('view').innerHTML=`
+  <div class="card"><h3>ক্যাটাগরির ছবি</h3><div class="days">${CATS.map(c=>`<div class="card"><b>${esc(c)}</b><div class="row">${CATIMG[c]?`<img src="${CATIMG[c]}" style="width:48px;height:48px;object-fit:cover;border-radius:8px">`:''}<input type="file" accept="image/*" onchange="readImg(this.files[0],d=>setCatImg('${esc(c)}',d))"></div></div>`).join('')}</div></div>
   <div class="card"><h3>নতুন প্রোডাক্ট</h3>
     <div class="row">
-      <select id="ao">${outOpts}</select>
       <input id="an" placeholder="প্রোডাক্টের নাম" style="width:220px">
       <select id="ac">${CATS.map(c=>`<option>${esc(c)}</option>`).join('')}</select>
       <input id="as" placeholder="সাইজ" style="width:110px">
@@ -264,21 +267,20 @@ async function vProd(){
       <button class="pri" onclick="addProd()">যোগ করুন</button>
     </div></div>
   <div class="card">
-    <div class="row" style="margin-bottom:10px"><select onchange="st.out=this.value;vProd()"><option value="">সব আউটলেট</option>${sortedOuts().map(x=>`<option value="${x.id}" ${x.id===st.out?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
-    <table><tr><th>নাম</th><th>ক্যাটাগরি</th><th>সাইজ</th><th class="n">দাম</th><th class="n">MRP</th><th class="n">ছাড় %</th><th class="n">স্টক (পিস)</th><th class="n">কার্টুনে পিস</th><th>আউটলেট</th><th></th></tr>
+    <table><tr><th>নাম</th><th>ক্যাটাগরি</th><th>সাইজ</th><th class="n">দাম</th><th class="n">MRP</th><th class="n">ছাড় %</th><th class="n">স্টক (পিস)</th><th class="n">কার্টুনে পিস</th><th>ছবি</th><th></th></tr>
     ${L.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.category)}</td><td>${esc(p.size||'-')}</td>
       <td class="n"><input type="number" value="${p.price}" onchange="upd('${p.id}','price',this.value)"></td>
       <td class="n"><input type="number" value="${p.mrp??''}" onchange="upd('${p.id}','mrp',this.value)"></td>
       <td class="n"><input type="number" value="${p.discount}" onchange="upd('${p.id}','discount',this.value)"></td>
-      <td class="n"><input type="number" value="${p.stock_pcs??''}" onchange="upd('${p.id}','stock_pcs',this.value)"></td>
-      <td class="n"><input type="number" value="${p.pcs_per_carton??''}" onchange="upd('${p.id}','pcs_per_carton',this.value)"></td>
-      <td>${esc(outName(p.outlet_id))}</td>
+      <td class="n"><div class="row"><input id="st_${p.id}" type="number" value="${p.stock_pcs??''}" style="width:90px"><button class="sm pri" onclick="upd('${p.id}','stock_pcs',$('st_${p.id}').value)">সেভ</button></div></td>
+      <td class="n"><div class="row"><input id="pc_${p.id}" type="number" value="${p.pcs_per_carton??''}" style="width:90px"><button class="sm pri" onclick="upd('${p.id}','pcs_per_carton',$('pc_${p.id}').value)">সেভ</button></div></td>
+      <td><div class="row">${p.image?`<img src="${p.image}" style="width:40px;height:40px;object-fit:cover;border-radius:8px">`:''}<input type="file" accept="image/*" style="width:140px" onchange="readImg(this.files[0],d=>setProdImg('${p.id}',d))"></div></td>
       <td><button class="sm" onclick="del(this,()=>delProd('${p.id}'))">মুছুন</button></td></tr>`).join('')||'<tr><td class="mut" colspan="10">কোনো প্রোডাক্ট নেই</td></tr>'}</table></div>`;
 }
 async function addProd(){
   const name=$('an').value.trim();
   if(!name||$('ap').value==='')return toast('নাম ও দাম দিন');
-  const {error}=await sb.from('products').insert({outlet_id:$('ao').value,name,category:$('ac').value,size:$('as').value.trim()||null,price:+$('ap').value||0,mrp:$('am').value===''?null:+$('am').value,discount:Math.min(100,+$('ad').value||0)});
+  const {error}=await sb.from('products').insert({name,category:$('ac').value,size:$('as').value.trim()||null,price:+$('ap').value||0,mrp:$('am').value===''?null:+$('am').value,discount:Math.min(100,+$('ad').value||0)});
   if(error)return toast('যোগ হয়নি');
   toast('প্রোডাক্ট যোগ হয়েছে');vProd();
 }
@@ -290,6 +292,9 @@ async function upd(id,field,v){
   if(error)return toast('পরিবর্তন হয়নি');
   toast('আপডেট হয়েছে');
 }
+async function setProdImg(id,d){const {error}=await sb.from('products').update({image:d}).eq('id',id);toast(error?'ছবি সেভ হয়নি':'ছবি সেভ হয়েছে');vProd();}
+async function setCatImg(name,d){const {error}=await sb.from('categories').update({image:d}).eq('name',name);toast(error?'ছবি সেভ হয়নি':'ছবি সেভ হয়েছে');vProd();}
+async function setEmpPhoto(id,d){const {error}=await sb.from('profiles').update({photo:d}).eq('id',id);toast(error?'ছবি সেভ হয়নি':'ছবি সেভ হয়েছে');vEmp();}
 async function delProd(id){const {error}=await sb.from('products').delete().eq('id',id);if(error)return toast('মুছতে পারিনি');vProd();}
 
 /* ---------- outlets ---------- */
