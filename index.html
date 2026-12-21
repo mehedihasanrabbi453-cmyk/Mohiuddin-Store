@@ -535,7 +535,7 @@ async function delProd(id){
 /* ---------- outlets: A-Z list, choose, admin manage ---------- */
 const sortedOuts=()=>[...OUTS].sort((a,b)=>a.name.localeCompare(b.name,'bn'));
 async function setOut(id){
-  OUT=id;localStorage.setItem('sel_outlet',id);
+  cw=id;OUT=id;localStorage.setItem('sel_outlet',id);
   await loadCatalog();
   const x=OUTS.find(o=>o.id===id);
   if(me&&me.role!=='admin')$('who').textContent=x?x.name:'';
