@@ -254,9 +254,10 @@ async function sync(){
 const stockTxt=p=>{if(p.stock_pcs==null)return 'স্টক: লেখা নেই';const s=p.stock_pcs;if(s<=0)return 'স্টক শেষ';if(p.pcs_per_carton){const c=Math.floor(s/p.pcs_per_carton),r=s%p.pcs_per_carton;return `স্টক: ${s} পিস (${c} কার্টুন${r?' '+r+' পিস':''})`;}return `স্টক: ${s} পিস`;};
 const lineT=i=>i.price*(1-i.disc/100)*i.qty;
 function calc(){const sub=cart.reduce((s,i)=>s+i.price*i.qty,0);const lt=cart.reduce((s,i)=>s+lineT(i),0);return {sub,itemDisc:sub-lt,total:Math.max(0,lt-extra)};}
-function resetOrder(){cart=[];cust={name:'',phone:'',photo:''};extra=0;note='';editId=null;editCreated=null;oStep='cats';oCat=null;oProd=null;go('order');}
+function resetOrder(){cart=[];cust={name:'',phone:'',photo:''};extra=0;note='';editId=null;editCreated=null;editEmp=null;oStep='cats';oCat=null;oProd=null;go('order');}
 /* ---------- employee order flow: outlet -> category -> product -> quantity -> confirm (all grid views) ---------- */
 let oStep='cats', oCat=null, oProd=null, oQty=1;
+let editEmp=null;
 const CATIMG={};
 const profHtml=()=>`<span class="pinfo">${me.photo?`<img src="${me.photo}" alt="">`:`<i>${esc((me.name||'?').trim().charAt(0))}</i>`}<b>${esc(me.name)}</b></span>`;
 function vFlow(){if(!cw)return pickOutlet();({cats:vCats,prods:vProds,qty:vQty,confirm:vConfirm})[oStep]();}
@@ -279,34 +280,25 @@ function vQty(){
     <small class="mut">${stockTxt(p)}</small>
     <div class="qt big-qt"><button onclick="setQ(-1)">−</button><input type="number" min="1" value="${oQty}" onchange="setQ(0,this.value)"><button onclick="setQ(1)">+</button></div>
     <p class="mut">${ctn}</p>
-    <div class="row"><button onclick="oStep='prods';vProds()">← ফিরে যান</button><button class="pri" onclick="addQty()">কার্টে যোগ করুন</button></div>
+    <div class="row"><button onclick="oStep='prods';vProds()">← ফিরে যান</button><button onclick="addQty(false)">যোগ করে ক্যাটাগরি</button><button class="pri" onclick="addQty(true)">চেক আউট</button></div>
   </div>`;
 }
 function setQ(d,v){oQty=v!==undefined?Math.max(1,Math.floor(+v||1)):Math.max(1,oQty+d);vQty();}
-function addQty(){
+function addQty(checkout){
   const p=oProd, it=cart.find(i=>i.pid===p.id), have=it?it.qty:0;
   if(p.stock_pcs!=null&&have+oQty>p.stock_pcs)return toast('স্টকে এত পিস নেই');
   if(it)it.qty+=oQty;else cart.push({pid:p.id,name:p.name,price:+p.price,qty:oQty,disc:+p.discount||0});
-  toast('কার্টে যোগ হয়েছে');oProd=null;oStep='prods';vProds();
+  toast('যোগ হয়েছে');oProd=null;if(checkout){oStep='confirm';vConfirm();}else{oStep='cats';oCat=null;vCats();}
 }
 function cartBar(){
   if(!cart.length)return '';
   const t=calc();
-  return `<div class="cbar"><span>কার্ট: ${cart.reduce((a,i)=>a+i.qty,0)} পিস · ${tk(t.total)}</span><button onclick="oStep='confirm';vConfirm()">অর্ডার কনফার্ম →</button></div>`;
+  return `<div class="cbar"><span>কার্ট: ${cart.reduce((a,i)=>a+i.qty,0)} পিস · ${tk(t.total)}</span><button onclick="oStep='confirm';vConfirm()">চেক আউট →</button></div>`;
 }
 function vConfirm(){
   const x=OUTS.find(o=>o.id===cw);
   $('view').innerHTML=`
-  <div class="card"><h3>অর্ডার কনফার্ম${x?' — '+esc(x.name):''}</h3>
-    <div class="row">
-      <input placeholder="গ্রাহকের নাম" value="${esc(cust.name)}" oninput="cust.name=this.value">
-      <input placeholder="গ্রাহকের মোবাইল" value="${esc(cust.phone)}" oninput="cust.phone=this.value">
-    </div>
-    <div class="row">
-      <img id="cImg" class="av" alt="" src="${cust.photo||''}" ${cust.photo?'':'hidden'}>
-      <input type="file" accept="image/*" onchange="readImg(this.files[0],d=>{cust.photo=d;const i=$('cImg');i.src=d;i.hidden=false;})">
-    </div>
-  </div>
+  <div class="card"><h3>অর্ডার কনফার্ম${x?' — '+esc(x.name):''}</h3><p class="mut">এই আউটলেটের নামে ক্যাশ মেমো হবে।</p></div>
   <div class="card"><div class="row"><h3>কার্ট</h3><button onclick="oStep='cats';vCats()">+ আরও প্রোডাক্ট</button></div><div id="cart"></div></div>
   <div class="card">
     <div class="row">
@@ -349,17 +341,17 @@ async function saveOrder(){
   if(!cart.length)return toast('কার্টে প্রোডাক্ট নেই');
   const t=calc();
   const o={
-    id:editId||uid(), outlet_id:OUT, employee_id:me.id,
-    customer_name:cust.name, customer_phone:cust.phone, customer_photo:cust.photo||null,
+    id:editId||uid(), outlet_id:OUT, employee_id:editEmp||me.id,
+    customer_name:(OUTS.find(x=>x.id===cw)||{}).name||'', customer_phone:null, customer_photo:null,
     subtotal:t.sub, item_discount:t.itemDisc, extra_discount:extra, total:t.total, note,
     created_at:editCreated||new Date().toISOString(), updated_at:new Date().toISOString(),
     items:cart.map(i=>({id:uid(),product_id:i.pid,name:i.name,price:i.price,qty:i.qty,discount:i.disc}))
   };
   const box=readBox().filter(x=>x.id!==o.id);box.push(o);writeBox(box);
-  resetOrder();
+  cw=null;resetOrder();
   toast(navigator.onLine?'অর্ডার সেভ হচ্ছে…':'অফলাইনে সেভ হয়েছে, নেট এলে যাবে');
   await sync();
-  go('hist');
+  go('order');
 }
 
 /* ---------- employee: own history ---------- */
@@ -393,10 +385,11 @@ async function vHist(){
 }
 async function editOrder(id){
   const o=hRows.find(x=>x.id===id);if(!o)return;
+  if(o.employee_id!==me.id)return toast('শুধু যিনি অর্ডার নিয়েছেন তিনি এডিট করতে পারবেন');
   if(o.outlet_id&&o.outlet_id!==OUT)await setOut(o.outlet_id);
   cart=o.order_items.map(i=>({pid:i.product_id,name:i.name,price:+i.price,qty:i.qty,disc:+i.discount||0}));
   cust={name:o.customer_name||'',phone:o.customer_phone||'',photo:o.customer_photo||''};
-  extra=+o.extra_discount||0;note=o.note||'';editId=id;editCreated=o.created_at;
+  extra=+o.extra_discount||0;note=o.note||'';editId=id;editCreated=o.created_at;editEmp=o.employee_id;
   oStep='confirm';go('order');
 }
 async function delOrder(id){
@@ -464,7 +457,7 @@ async function vEmp(){
   <div class="card"><h3>কর্মচারী (${emps?.length||0})</h3>
     ${error?'<p class="mut">তালিকা আনা যায়নি</p>':''}
     ${(emps||[]).map(e=>`<div class="pr">
-      <div class="gr"><b>${esc(e.name)}</b><small>${esc(e.phone)} · ${e.active?'সক্রিয়':'বন্ধ'}</small></div>
+      <div class="gr"><b>${esc(e.name)}</b><small>${esc(e.phone)} · ${e.active?'সক্রিয়':'বন্ধ'}</small><input type="file" accept="image/*" style="width:150px" onchange="readImg(this.files[0],d=>setEmpPhotoI('${e.id}',d))"></div>
       <div class="row"><button class="sm" onclick="toggleEmp('${e.id}',${e.active})">${e.active?'বন্ধ করুন':'চালু করুন'}</button></div>
       <div class="row"><input id="pw_${e.id}" type="password" placeholder="নতুন পাসওয়ার্ড" style="max-width:170px"><button class="sm" onclick="resetPw('${e.id}')">বদলান</button></div>
     </div>`).join('')||'<p class="mut">এখনো কোনো কর্মচারী নেই।</p>'}
@@ -504,6 +497,7 @@ async function vAdminProd(){
   </div>
   ${CATS.map(c=>{const L=P.filter(p=>p.category===c);return `<div class="card"><h3>${esc(c)} <small class="mut">(${L.length}টি)</small></h3>
     ${L.map(p=>`<div class="pr"><div class="gr"><b>${esc(p.name)}</b><small>${stockTxt(p)}</small></div>
+      <label class="dc">ছবি<input type="file" accept="image/*" style="width:110px" onchange="readImg(this.files[0],d=>setProdImgI('${p.id}',d))"></label>
       <label class="dc">MRP<input type="number" min="0" value="${p.mrp??''}" onchange="upd('${p.id}','mrp',this.value)"></label>
       <label class="dc">স্টক (পিস)<div class="row"><input id="st_${p.id}" type="number" min="0" value="${p.stock_pcs??''}" style="width:70px"><button class="sm" onclick="upd('${p.id}','stock_pcs',$('st_${p.id}').value)">সেভ</button></div></label>
       <label class="dc">কার্টুনে পিস<div class="row"><input id="pc_${p.id}" type="number" min="1" value="${p.pcs_per_carton??''}" style="width:70px"><button class="sm" onclick="upd('${p.id}','pcs_per_carton',$('pc_${p.id}').value)">সেভ</button></div></label>
@@ -555,7 +549,7 @@ async function pickOutlet(){
   $('view').innerHTML=routeBox+`<div class="card"><h3>আউটলেট বাছুন (A-Z)</h3><p class="mut">অ্যাপ খোলা থাকলে আপনার অবস্থান অফিসের জন্য রেকর্ড হবে।</p>
   <div class="grid">${sortedOuts().map(x=>`<button class="pc" onclick="chooseOut('${x.id}')"><b>${esc(x.name)}</b><span>${esc(x.location||'')}</span></button>`).join('')||'<p class="mut">কোনো আউটলেট নেই</p>'}</div></div>`;
 }
-async function chooseOut(id){ping('checkin',id);await setOut(id);oStep='cats';oCat=null;oProd=null;go('order');}
+async function chooseOut(id){ping('checkin',id);if(cw!==id)cart=[];await setOut(id);oStep='cats';oCat=null;oProd=null;go('order');}
 async function vOutAdm(){
   await loadCatalog();
   $('view').innerHTML=`<div class="card"><h3>নতুন আউটলেট</h3>
@@ -615,7 +609,7 @@ async function vDash(){
 
 /* ---------- admin: daily challan and cash memo ---------- */
 const memoHtml=o=>`<h3>মহিউদ্দিন ষ্টোর — ক্যাশ মেমো</h3>
-  <p>${esc(outName(o.outlet_id))}<br>${esc((OUTS.find(x=>x.id===o.outlet_id)||{}).location||'')}${(OUTS.find(x=>x.id===o.outlet_id)||{}).phone?' · ফোন: '+esc((OUTS.find(x=>x.id===o.outlet_id)||{}).phone):''}<br>${new Date(o.created_at).toLocaleString('bn-BD')}<br>গ্রাহক: ${esc(o.customer_name||'-')} ${esc(o.customer_phone||'')}<br>কর্মকর্তা: ${esc(o.profiles?.name||'')}</p>
+  <p>${esc(outName(o.outlet_id))}<br>${esc((OUTS.find(x=>x.id===o.outlet_id)||{}).location||'')}${(OUTS.find(x=>x.id===o.outlet_id)||{}).phone?' · ফোন: '+esc((OUTS.find(x=>x.id===o.outlet_id)||{}).phone):''}<br>${new Date(o.created_at).toLocaleString('bn-BD')}<br>কর্মকর্তা: ${esc(o.profiles?.name||'')}</p>
   <table><tr><th>প্রোডাক্ট</th><th>পিস</th><th>দাম</th><th>ছাড়</th><th>মোট</th></tr>
   ${o.order_items.map(i=>`<tr><td>${esc(i.name)}</td><td>${i.qty}</td><td>${tk(i.price)}</td><td>${i.discount}%</td><td>${tk(lineAmt(i))}</td></tr>`).join('')}</table>
   <p><b>মোট বিল: ${tk(o.total)}</b></p>`;
@@ -642,9 +636,56 @@ async function vChal(){
     <div class="tot"><span>মোট বিক্রি</span><span>${tk(CH.reduce((a,x)=>a+Number(x.total),0))}</span></div>
   </div>
   <div class="card"><h3>ক্যাশ মেমো (${CH.length})</h3>
-    ${CH.map(x=>`<div class="oc"><div class="gr"><b>${esc(x.customer_name||'গ্রাহক')}</b><small>${esc(outName(x.outlet_id))} · ${esc(x.profiles?.name||'')} · ${new Date(x.created_at).toLocaleTimeString('bn-BD')}</small></div><b>${tk(x.total)}</b><button class="sm" onclick="printMemo('${x.id}')">প্রিন্ট</button></div>`).join('')||'<p class="mut">কোনো মেমো নেই</p>'}
+    ${CH.map(x=>`<div class="oc"><div class="gr"><b>${esc(x.customer_name||'গ্রাহক')}</b><small>${esc(outName(x.outlet_id))} · ${esc(x.profiles?.name||'')} · ${new Date(x.created_at).toLocaleTimeString('bn-BD')}</small></div><b>${tk(x.total)}</b><button class="sm" onclick="openEdit('${x.id}')">এডিট</button> <button class="sm" onclick="printMemo('${x.id}')">প্রিন্ট</button></div>`).join('')||'<p class="mut">কোনো মেমো নেই</p>'}
   </div>`;
 }
+
+/* ---------- admin: edit any order ---------- */
+let edO=null;
+const edTotal=()=>{const items=edO.order_items;const sub=items.reduce((s,i)=>s+Number(i.price)*i.qty,0);const lt=items.reduce((s,i)=>s+lineAmt(i),0);return Math.max(0,lt-(edO.extra_discount||0));};
+function openEdit(id){const o=CHS.find(x=>x.id===id);if(!o)return;edO=JSON.parse(JSON.stringify(o));vEdit();}
+function vEdit(){
+  $('view').innerHTML=`<div class="card"><h3>অর্ডার এডিট</h3>
+    <p class="mut">${esc(outName(edO.outlet_id))} · কর্মকর্তা: ${esc(edO.profiles?.name||'')} · ${new Date(edO.created_at).toLocaleString('bn-BD')}</p>
+    <table><tr><th>প্রোডাক্ট</th><th class="n">পিস</th><th class="n">দাম</th><th class="n">ছাড় %</th><th class="n">মোট</th><th></th></tr>
+    ${edO.order_items.map((i,k)=>`<tr><td>${esc(i.name)}</td>
+      <td class="n"><input type="number" min="0" value="${i.qty}" onchange="edItem(${k},'qty',this.value)"></td>
+      <td class="n">${tk(i.price)}</td>
+      <td class="n"><input type="number" min="0" max="100" value="${i.discount}" onchange="edItem(${k},'discount',this.value)"></td>
+      <td class="n">${tk(lineAmt(i))}</td>
+      <td><button class="sm dng" onclick="edItem(${k},'remove',0)">সরান</button></td></tr>`).join('')}</table>
+    <div class="row" style="margin-top:12px">
+      <label>অতিরিক্ত ছাড় (৳) <input type="number" min="0" value="${edO.extra_discount||0}" onchange="edO.extra_discount=+this.value||0;vEdit()"></label>
+      <label>নোট <input value="${esc(edO.note||'')}" onchange="edO.note=this.value"></label>
+    </div>
+    <p><b>মোট বিল: ${tk(edTotal())}</b></p>
+    <div class="row"><button class="pri" onclick="saveEdit()">সেভ করুন</button><button onclick="go('chal')">বাতিল</button></div></div>`;
+}
+function edItem(k,f,v){
+  const i=edO.order_items[k];
+  if(f==='remove')edO.order_items.splice(k,1);
+  else if(f==='qty'){i.qty=Math.max(0,Math.floor(+v||0));if(!i.qty)edO.order_items.splice(k,1);}
+  else i.discount=Math.min(100,Math.max(0,+v||0));
+  vEdit();
+}
+async function saveEdit(){
+  const items=edO.order_items.filter(i=>i.qty>0);
+  if(!items.length)return toast('কমপক্ষে একটি প্রোডাক্ট রাখুন');
+  const sub=items.reduce((s,i)=>s+Number(i.price)*i.qty,0);
+  const lt=items.reduce((s,i)=>s+lineAmt(i),0);
+  const total=Math.max(0,lt-(edO.extra_discount||0));
+  const {error}=await sb.from('orders').update({subtotal:sub,item_discount:sub-lt,extra_discount:edO.extra_discount||0,total,note:edO.note||null,updated_at:new Date().toISOString()}).eq('id',edO.id);
+  if(error)return toast('সেভ হয়নি: '+error.message);
+  await sb.from('order_items').delete().eq('order_id',edO.id);
+  const {error:e2}=await sb.from('order_items').insert(items.map(i=>({order_id:edO.id,product_id:i.product_id,name:i.name,price:i.price,qty:i.qty,discount:i.discount})));
+  if(e2)return toast('আইটেম সেভ হয়নি: '+e2.message);
+  toast('অর্ডার আপডেট হয়েছে');go('chal');
+}
+
+/* ---------- image upload helpers (admin) ---------- */
+async function setProdImgI(id,d){const {error}=await sb.from('products').update({image:d}).eq('id',id);toast(error?'ছবি সেভ হয়নি':'ছবি সেভ হয়েছে');vAdminProd();}
+async function setCatImgI(name,d){const {error}=await sb.from('categories').update({image:d}).eq('name',name);toast(error?'ছবি সেভ হয়নি':'ছবি সেভ হয়েছে');vCat();}
+async function setEmpPhotoI(id,d){const {error}=await sb.from('profiles').update({photo:d}).eq('id',id);toast(error?'ছবি সেভ হয়নি':'ছবি সেভ হয়েছে');vEmp();}
 
 /* ---------- returns and damages (employee and admin) ---------- */
 async function vMov(){
@@ -757,7 +798,7 @@ async function vCat(){
   await loadCatalog();
   $('view').innerHTML=`<div class="card"><h3>ক্যাটাগরি</h3>
     <div class="row"><input id="nc" placeholder="নতুন ক্যাটাগরি"><button class="pri" onclick="addCat()">যোগ করুন</button></div>
-    <div class="grid">${CATS.map(c=>`<div class="card"><b>${esc(c)}</b><button class="sm" onclick="del(this,()=>delCat('${esc(c)}'))">মুছুন</button></div>`).join('')||'<p class="mut">কোনো ক্যাটাগরি নেই</p>'}</div>
+    <div class="grid">${CATS.map(c=>`<div class="card"><b>${esc(c)}</b>${CATIMG[c]?`<img src="${CATIMG[c]}" style="width:48px;height:48px;object-fit:cover;border-radius:8px">`:''}<input type="file" accept="image/*" style="width:120px" onchange="readImg(this.files[0],d=>setCatImgI('${esc(c)}',d))"><button class="sm" onclick="del(this,()=>delCat('${esc(c)}'))">মুছুন</button></div>`).join('')||'<p class="mut">কোনো ক্যাটাগরি নেই</p>'}</div>
   </div>`;
 }
 async function addCat(){
