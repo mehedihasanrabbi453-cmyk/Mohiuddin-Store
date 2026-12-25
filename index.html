@@ -234,19 +234,20 @@ const readBox=()=>jget('outbox',[]);
 const writeBox=b=>jset('outbox',b);
 async function sync(){
   if(!navigator.onLine||!me)return;
-  const left=[];
+  const left=[];let lastErr='';
   for(const o of readBox()){
     const {items,...row}=o;
     const {error}=await sb.from('orders').upsert(row);
-    if(error){left.push(o);continue;}
-    await sb.from('order_items').delete().eq('order_id',o.id);
-    const {error:e2}=await sb.from('order_items').insert(items.map(i=>({...i,order_id:o.id})));
-    if(e2)left.push(o);
+    if(error){left.push(o);lastErr=error.message;continue;}
+    const {error:d}=await sb.from('order_items').delete().eq('order_id',o.id);
+    const {error:e2}=d?{error:d}:await sb.from('order_items').insert(items.map(i=>({...i,order_id:o.id})));
+    if(e2){left.push(o);lastErr=e2.message;}
   }
   writeBox(left);
   if(navigator.onLine)await loadCatalog();
   if(tab==='hist')vHist();
-  if(!left.length&&readBox().length===0&&jget('outbox_was',0)){toast('সব অর্ডার সার্ভারে গেছে ✔');}
+  if(left.length)toast('সার্ভারে যায়নি ('+left.length+'টি): '+lastErr);
+  else if(jget('outbox_was',0))toast('সব অর্ডার সার্ভারে গেছে ✔');
   jset('outbox_was',left.length?1:0);
 }
 
@@ -549,7 +550,19 @@ async function pickOutlet(){
   $('view').innerHTML=routeBox+`<div class="card"><h3>আউটলেট বাছুন (A-Z)</h3><p class="mut">অ্যাপ খোলা থাকলে আপনার অবস্থান অফিসের জন্য রেকর্ড হবে।</p>
   <div class="grid">${sortedOuts().map(x=>`<button class="pc" onclick="chooseOut('${x.id}')"><b>${esc(x.name)}</b><span>${esc(x.location||'')}</span></button>`).join('')||'<p class="mut">কোনো আউটলেট নেই</p>'}</div></div>`;
 }
-async function chooseOut(id){ping('checkin',id);if(cw!==id)cart=[];await setOut(id);oStep='cats';oCat=null;oProd=null;go('order');}
+async function chooseOut(id){
+  try{
+    ping('checkin',id);
+    if(cw!==id)cart=[];
+    cw=id;OUT=id;localStorage.setItem('sel_outlet',id);
+    const x=OUTS.find(o=>o.id===id);
+    if(me&&me.role!=='admin')$('who').textContent=x?x.name:'';
+    oStep='cats';oCat=null;oProd=null;
+    go('order');
+    await loadCatalog();
+    if(tab==='order')vFlow();
+  }catch(e){toast('ত্রুটি: '+(e&&e.message||e));}
+}
 async function vOutAdm(){
   await loadCatalog();
   $('view').innerHTML=`<div class="card"><h3>নতুন আউটলেট</h3>
@@ -823,6 +836,9 @@ async function savePw(){
   if(error)return toast(error.message);
   $('npw').value='';toast('পাসওয়ার্ড বদলানো হয়েছে');
 }
+
+window.addEventListener('error',e=>toast('ত্রুটি: '+e.message));
+window.addEventListener('unhandledrejection',e=>toast('ত্রুটি: '+((e.reason&&e.reason.message)||e.reason)));
 
 /* ---------- start ---------- */
 (async()=>{
