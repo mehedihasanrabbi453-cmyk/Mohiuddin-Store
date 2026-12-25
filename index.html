@@ -140,6 +140,7 @@ const mailOf=p=>digits(p)+'@mohiuddin-store.com';
 const jget=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d;}catch(e){return d;}};
 const jset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){toast('স্টোরেজ ভরা');}};
 let ALLP=[], CH=[], dMonth=new Date().toLocaleDateString('en-CA').slice(0,7), dChal=new Date().toLocaleDateString('en-CA'), dOut='', dEmp='';
+let cw=null;
 let me=null, P=[], CATS=[], OUTS=[], cart=[], cust={name:'',phone:'',photo:''}, extra=0, note='', editId=null, editCreated=null, tab='order', hDate=new Date().toLocaleDateString('en-CA'), hRows=[], rWeek=0, rEmp='', rRows=[], tt;
 
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2400);}
