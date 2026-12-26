@@ -245,6 +245,19 @@ async function saveEdit(){
   toast('অর্ডার আপডেট হয়েছে');go('chal');
 }
 
+let chalData=null;
+function printChallan(){
+  const c=chalData;if(!c)return;
+  const rows=c.prod.map(s=>`<tr><td>${esc(s.name)}</td><td>${s.pcs}</td><td>${tk(s.tk)}</td></tr>`).join('')||'<tr><td colspan="3">এই দিনে বিক্রি নেই</td></tr>';
+  $('print').innerHTML=`<h3>মহিউদ্দিন ষ্টোর — দৈনিক চালান</h3>
+  <p>তারিখ: ${esc(c.date)} · আউটলেট: ${esc(c.out?outName(c.out):'সব আউটলেট')}</p>
+  <table><tr><th>প্রোডাক্ট</th><th>পিস</th><th>বিক্রি</th></tr>${rows}
+  <tr><td>রিটার্ন</td><td>${c.rPcs}</td><td></td></tr>
+  <tr><td>ড্যামেজ</td><td>${c.dPcs}</td><td>${tk(c.dV)}</td></tr>
+  <tr><th>মোট বিক্রি</th><th></th><th>${tk(c.total)}</th></tr></table>
+  <p style="margin-top:30px">কর্মকর্তার স্বাক্ষর: ____________ &nbsp;&nbsp;&nbsp; অ্যাডমিনের স্বাক্ষর: ____________</p>`;
+  window.print();
+}
 async function vChal(){
   const r=dayRange(st.d);
   let q=sb.from('orders').select('*,profiles(name),order_items(*)').gte('created_at',r.from).lt('created_at',r.to).order('created_at');
@@ -258,11 +271,12 @@ async function vChal(){
   const dPcs=mv.filter(x=>x.kind==='damage').reduce((a,x)=>a+x.qty,0);
   const dV=mv.filter(x=>x.kind==='damage').reduce((a,x)=>a+Number(x.value),0);
   const total=CHS.reduce((a,x)=>a+Number(x.total),0);
+  chalData={date:st.d,out:st.out,prod:Object.values(prod),rPcs,dPcs,dV,total};
   $('view').innerHTML=`
   <div class="row" style="margin-bottom:12px"><input type="date" value="${st.d}" onchange="st.d=this.value||st.d;vChal()">
     <select onchange="st.out=this.value;vChal()"><option value="">সব আউটলেট</option>${sortedOuts().map(x=>`<option value="${x.id}" ${x.id===st.out?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
   <div class="cols">
-    <div class="card"><h3>দিনের চালান</h3>
+    <div class="card"><h3>দিনের চালান <button class="sm" onclick="printChallan()">চালান প্রিন্ট</button></h3>
       <table><tr><th>প্রোডাক্ট</th><th class="n">পিস</th><th class="n">বিক্রি</th></tr>
       ${Object.values(prod).map(s=>`<tr><td>${esc(s.name)}</td><td class="n">${s.pcs}</td><td class="n">${tk(s.tk)}</td></tr>`).join('')||'<tr><td class="mut" colspan="3">এই দিনে বিক্রি নেই</td></tr>'}
       <tr><td>রিটার্ন</td><td class="n">${rPcs}</td><td></td></tr>

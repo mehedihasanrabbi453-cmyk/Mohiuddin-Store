@@ -647,6 +647,19 @@ const memoHtml=o=>`<h3>মহিউদ্দিন ষ্টোর — ক্য
   ${o.order_items.map(i=>`<tr><td>${esc(i.name)}</td><td>${i.qty}</td><td>${tk(i.price)}</td><td>${i.discount}%</td><td>${tk(lineAmt(i))}</td></tr>`).join('')}</table>
   <p><b>মোট বিল: ${tk(o.total)}</b></p>`;
 function printMemo(id){const o=CH.find(x=>x.id===id);if(!o)return;$('print').innerHTML=memoHtml(o);window.print();}
+let chalData=null;
+function printChallan(){
+  const c=chalData;if(!c)return;
+  const rows=c.prod.map(s=>`<tr><td>${esc(s.name)}</td><td>${s.pcs}</td><td>${tk(s.tk)}</td></tr>`).join('')||'<tr><td colspan="3">এই দিনে বিক্রি নেই</td></tr>';
+  $('print').innerHTML=`<h3>মহিউদ্দিন ষ্টোর — দৈনিক চালান</h3>
+  <p>তারিখ: ${esc(c.date)} · আউটলেট: ${esc(c.out?outName(c.out):'সব আউটলেট')}</p>
+  <table><tr><th>প্রোডাক্ট</th><th>পিস</th><th>বিক্রি</th></tr>${rows}
+  <tr><td>রিটার্ন</td><td>${c.rPcs}</td><td></td></tr>
+  <tr><td>ড্যামেজ</td><td>${c.dPcs}</td><td>${tk(c.dV)}</td></tr>
+  <tr><th>মোট বিক্রি</th><th></th><th>${tk(c.total)}</th></tr></table>
+  <p style="margin-top:30px">কর্মকর্তার স্বাক্ষর: ____________ &nbsp;&nbsp;&nbsp; অ্যাডমিনের স্বাক্ষর: ____________</p>`;
+  window.print();
+}
 async function vChal(){
   const from=new Date(dChal+'T00:00:00'), to=new Date(from.getTime()+864e5);
   let q=sb.from('orders').select('*,profiles(name),order_items(*)').gte('created_at',from.toISOString()).lt('created_at',to.toISOString()).order('created_at');
@@ -659,8 +672,9 @@ async function vChal(){
   const rPcs=moves.filter(x=>x.kind==='return').reduce((a,x)=>a+x.qty,0);
   const dPcs=moves.filter(x=>x.kind==='damage').reduce((a,x)=>a+x.qty,0);
   const dVal=moves.filter(x=>x.kind==='damage').reduce((a,x)=>a+Number(x.value),0);
+  chalData={date:dChal,out:dOut,prod:Object.values(prod),rPcs,dPcs,dVal,total:CH.reduce((a,x)=>a+Number(x.total),0)};
   $('view').innerHTML=`
-  <div class="card"><h3>দৈনিক চালান</h3>
+  <div class="card"><h3>দৈনিক চালান <button class="sm" onclick="printChallan()">চালান প্রিন্ট</button></h3>
     <div class="row"><input type="date" value="${dChal}" onchange="dChal=this.value||dChal;vChal()">
     <select onchange="dOut=this.value;vChal()"><option value="">সব আউটলেট</option>${sortedOuts().map(x=>`<option value="${x.id}" ${x.id===dOut?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
     ${Object.values(prod).map(s=>`<div class="br"><span>${esc(s.name)}</span><span>${s.pcs} পিস · ${tk(s.tk)}</span></div>`).join('')||'<p class="mut">এই দিনে বিক্রি নেই</p>'}
